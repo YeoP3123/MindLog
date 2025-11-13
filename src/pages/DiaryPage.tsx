@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { analyzeDiary, saveDiary } from "../api/api";
 
 interface AnalysisResult {
   emotion: string;
@@ -9,13 +10,49 @@ interface AnalysisResult {
 export default function DiaryPage() {
   const [text, setText] = useState<string>("");
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
 
-  const handleAnalyze = () => {
-    setResult({
-      emotion: "긍정 😊",
-      summary: "오늘은 전반적으로 밝고 긍정적인 하루였어요!",
-      keywords: ["기분좋음", "평온함", "긍정"],
-    });
+  // 🔹 AI 분석 요청
+  const handleAnalyze = async () => {
+    if (!text.trim()) return alert("일기를 입력해주세요!");
+
+    setLoading(true);
+    setSaveMessage("");
+
+    try {
+      const data = await analyzeDiary(text);
+      setResult({
+        emotion: data.emotion,
+        summary: data.summary,
+        keywords: data.keywords,
+      });
+    } catch (err) {
+      console.error(err);
+      alert("AI 분석 중 오류가 발생했습니다.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 🔹 분석 결과 저장
+  const handleSave = async () => {
+    if (!result) return alert("먼저 AI 분석을 실행해주세요!");
+
+    const payload = {
+      userId: "guest",
+      date: new Date().toISOString().slice(0, 10),
+      text,
+      ...result,
+    };
+
+    try {
+      const res = await saveDiary(payload);
+      if (res.success) setSaveMessage("일기가 성공적으로 저장되었습니다!");
+    } catch (err) {
+      console.error(err);
+      alert("저장 중 오류가 발생했습니다.");
+    }
   };
 
   return (
@@ -28,9 +65,8 @@ export default function DiaryPage() {
         오늘의 감정과 하루를 AI가 분석해드릴게요.
       </p>
 
-      {/* Write/Analyze Card */}
+      {/* Main Card */}
       <div className="w-full max-w-3xl bg-white/80 backdrop-blur-lg shadow-xl rounded-2xl p-8 border border-white/30">
-        {/* Label */}
         <label className="block text-gray-800 font-bold mb-3 text-lg">
           ✏️ 오늘 하루는 어땠나요?
         </label>
@@ -48,10 +84,11 @@ export default function DiaryPage() {
         {/* Analyze Button */}
         <button
           onClick={handleAnalyze}
+          disabled={loading}
           className="w-full mt-6 py-3 bg-blue-500 hover:bg-blue-600 text-white 
-                     font-semibold rounded-xl transition shadow-md"
+                     font-semibold rounded-xl transition shadow-md disabled:opacity-50"
         >
-          AI에게 분석 요청하기
+          {loading ? "AI 분석 중..." : "AI에게 분석 요청하기"}
         </button>
 
         {/* Divider */}
@@ -78,19 +115,32 @@ export default function DiaryPage() {
             </p>
 
             {/* Keywords */}
-            <div>
-              <p className="font-bold text-gray-800 mb-2">키워드</p>
-              <div className="flex flex-wrap gap-2">
-                {result.keywords.map((kw, i) => (
-                  <span
-                    key={i}
-                    className="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm"
-                  >
-                    #{kw}
-                  </span>
-                ))}
-              </div>
+            <p className="font-bold text-gray-800 mb-2">키워드</p>
+            <div className="flex flex-wrap gap-2 mb-6">
+              {result.keywords.map((kw, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm"
+                >
+                  #{kw}
+                </span>
+              ))}
             </div>
+
+            {/* Save Button */}
+            <button
+              onClick={handleSave}
+              className="w-full py-3 bg-green-500 hover:bg-green-600 text-white 
+                         font-semibold rounded-xl transition shadow-md"
+            >
+              분석 내용 저장하기
+            </button>
+
+            {saveMessage && (
+              <p className="text-green-600 mt-4 text-center font-semibold">
+                {saveMessage}
+              </p>
+            )}
           </div>
         )}
       </div>
